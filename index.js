@@ -37,6 +37,36 @@ app.use((req, res, next) => {
   next();
 });
 
+// Handle metadata requests before any other route. Vercel rewrites all
+// public paths to this function; inspect the original URL and dispatch here.
+app.use(async (req, res, next) => {
+  const rawUrl = req.originalUrl || req.url || '';
+  const pathname = rawUrl.split('?')[0];
+
+  if (req.method !== 'GET' || !/^\\/meta\\/[^/]+\\/.+\\.json$/.test(pathname)) {
+    return next();
+  }
+
+  console.log('[META EARLY] received:', rawUrl);
+
+  try {
+    const match = pathname.match(/^\\/meta\\/([^/]+)\\/(.+)\\.json$/);
+    if (!match) return next();
+
+    const type = decodeURIComponent(match[1]);
+    const id = decodeURIComponent(match[2]);
+    console.log('[META EARLY] dispatch:', JSON.stringify({ type, id }));
+
+    const response = await addonInterface.get('meta', type, id, {}, {});
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'max-age=1800, stale-while-revalidate=300, public');
+    return res.status(200).json(response);
+  } catch (err) {
+    console.error('[META EARLY] failed:', err.stack || err.message);
+    return res.status(500).json({ error: 'Metadata handler failed' });
+  }
+});
+
 // Serve static assets from public/
 app.use('/public', express.static(path.join(__dirname, 'public')));
 
@@ -142,40 +172,6 @@ app.get('/manifest.json', (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'max-age=3600, public');
   res.json(manifest);
-});
-
-// Direct metadata dispatcher. Vercel rewrites the request internally, so
-// always parse the original public URL rather than Express's rewritten req.path.
-app.use(async (req, res, next) => {
-  if (req.method !== 'GET') return next();
-
-  const rawUrl = req.originalUrl || req.url || '';
-  const pathname = rawUrl.split('?')[0];
-  const segments = pathname.split('/').filter(Boolean);
-  const metaIndex = segments.indexOf('meta');
-
-  if (metaIndex < 0) return next();
-
-  console.log('[ROUTE DEBUG] original metadata URL:', rawUrl);
-
-  if (segments.length !== metaIndex + 3 || !segments[metaIndex + 2].endsWith('.json')) {
-    return next();
-  }
-
-  try {
-    const type = decodeURIComponent(segments[metaIndex + 1]);
-    const id = decodeURIComponent(segments[metaIndex + 2].slice(0, -5));
-    const rawConfig = metaIndex > 0 ? segments[metaIndex - 1] : null;
-    const config = rawConfig && rawConfig !== 'api' ? parseConfig(rawConfig) : {};
-    console.log('[ROUTE DEBUG] dispatching metadata:', JSON.stringify({ type, id }));
-    const response = await addonInterface.get('meta', type, id, {}, config);
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Cache-Control', 'max-age=1800, stale-while-revalidate=300, public');
-    return res.json(response);
-  } catch (err) {
-    console.error('[Addon] Direct metadata dispatcher error:', err.stack || err.message);
-    return res.status(500).json({ error: 'Metadata handler failed' });
-  }
 });
 
 // ==========================================
