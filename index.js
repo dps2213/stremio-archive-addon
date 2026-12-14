@@ -144,25 +144,19 @@ app.get('/manifest.json', (req, res) => {
   res.json(manifest);
 });
 
-// Direct metadata dispatcher. Use Express's parsed path first, with the raw
-// URL as a fallback, and log the exact path seen by the server for diagnosis.
+// Direct metadata dispatcher. Vercel rewrites the request internally, so
+// always parse the original public URL rather than Express's rewritten req.path.
 app.use(async (req, res, next) => {
   if (req.method !== 'GET') return next();
 
   const rawUrl = req.originalUrl || req.url || '';
-  const pathname = (req.path || rawUrl.split('?')[0]).replace(/^\\/api\\/index\\.js(?=\\/)/, '');
+  const pathname = rawUrl.split('?')[0];
   const segments = pathname.split('/').filter(Boolean);
   const metaIndex = segments.indexOf('meta');
 
   if (metaIndex < 0) return next();
 
-  console.log('[ROUTE DEBUG] metadata path:', JSON.stringify({
-    originalUrl: req.originalUrl,
-    url: req.url,
-    path: req.path,
-    pathname,
-    segments
-  }));
+  console.log('[ROUTE DEBUG] original metadata URL:', rawUrl);
 
   if (segments.length !== metaIndex + 3 || !segments[metaIndex + 2].endsWith('.json')) {
     return next();
