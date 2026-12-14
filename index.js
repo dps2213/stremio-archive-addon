@@ -40,21 +40,25 @@ app.use((req, res, next) => {
 // Handle metadata requests before any other route. Vercel rewrites all
 // public paths to this function; inspect the original URL and dispatch here.
 app.use(async (req, res, next) => {
+  if (req.method !== 'GET') return next();
+
   const rawUrl = req.originalUrl || req.url || '';
   const pathname = rawUrl.split('?')[0];
+  const segments = pathname.split('/').filter(Boolean);
 
-  if (req.method !== 'GET' || !/^\\/meta\\/[^/]+\\/.+\\.json$/.test(pathname)) {
+  if (
+    segments.length !== 3 ||
+    segments[0] !== 'meta' ||
+    !segments[2].endsWith('.json')
+  ) {
     return next();
   }
 
   console.log('[META EARLY] received:', rawUrl);
 
   try {
-    const match = pathname.match(/^\\/meta\\/([^/]+)\\/(.+)\\.json$/);
-    if (!match) return next();
-
-    const type = decodeURIComponent(match[1]);
-    const id = decodeURIComponent(match[2]);
+    const type = decodeURIComponent(segments[1]);
+    const id = decodeURIComponent(segments[2].slice(0, -5));
     console.log('[META EARLY] dispatch:', JSON.stringify({ type, id }));
 
     const response = await addonInterface.get('meta', type, id, {}, {});
