@@ -186,7 +186,11 @@ app.get('/manifest.json', (req, res) => {
 // Express 5-safe regex route. This avoids path-to-regexp ambiguity with
 // colon-prefixed Archive.org IDs and optional extra path segments.
 app.get(/^\/(?:([^/]+)\/)?(catalog|meta|stream)\/([^/]+)\/([^/]+)(?:\/([^/]+))?\.json$/, async (req, res) => {
-  const [, rawConfig, resource, type, id, rawExtra] = req.params;
+  const rawConfig = req.params[0];
+  const resource = req.params[1];
+  const type = req.params[2];
+  const id = req.params[3];
+  const rawExtra = req.params[4];
   const config = rawConfig ? parseConfig(rawConfig) : {};
   const extra = rawExtra ? querystring.parse(rawExtra) : {};
 
