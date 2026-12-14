@@ -14,7 +14,7 @@ const manifest = {
   logo: 'https://archive.org/images/glogo.jpg',
   background: 'https://archive.org/services/img/NightOfTheLivingDeadTrailer',
   // Strict compliance with Requirement 4
-  resources: ['catalog', 'stream'],
+  resources: ['catalog', 'meta', 'stream'],
   types: ['movie', 'series', 'other'],
   catalogs: [
     {
@@ -120,6 +120,57 @@ builder.defineCatalogHandler(async (args) => {
   } catch (err) {
     console.error(`[Addon] Catalog error for type=${type}, id=${id}:`, err.message);
     return { metas: [] };
+  }
+});
+
+/**
+ * Meta Handler: /meta/:type/:id.json
+ * Resolves Archive.org item metadata for titles selected from our catalogues.
+ */
+builder.defineMetaHandler(async (args) => {
+  const { type, id, config = {} } = args;
+  console.log(`[Addon] Meta request received: type=${type}, id=${id}`);
+
+  if (!id) return { meta: null };
+
+  // Catalogue IDs are namespaced so they do not collide with IMDb IDs.
+  const identifier = id.replace(/^(archive|ia):/, '');
+
+  try {
+    const item = await archiveClient.getMetadata(identifier, config);
+    if (!item || !item.metadata) return { meta: null };
+
+    const data = item.metadata;
+    const rawDescription = data.description;
+    const description = Array.isArray(rawDescription)
+      ? rawDescription.join('\n\n')
+      : (rawDescription ? String(rawDescription) : '');
+
+    const yearMatch = String(data.year || data.date || '').match(/\b(18|19|20)\d{2}\b/);
+    const releaseInfo = yearMatch ? yearMatch[0] : undefined;
+    const poster = `https://archive.org/services/img/${encodeURIComponent(identifier)}`;
+
+    const meta = {
+      id,
+      type,
+      name: data.title || identifier,
+      poster,
+      background: poster,
+      posterShape: 'poster',
+      description: description || `Available from the Internet Archive: ${data.title || identifier}`
+    };
+
+    if (releaseInfo) meta.releaseInfo = releaseInfo;
+    if (data.creator) meta.director = Array.isArray(data.creator) ? data.creator : [String(data.creator)];
+    if (data.subject) meta.genres = (Array.isArray(data.subject) ? data.subject : [data.subject])
+      .map((value) => String(value).trim())
+      .filter(Boolean)
+      .slice(0, 20);
+
+    return { meta };
+  } catch (err) {
+    console.error(`[Addon] Meta handler error for id=${id}:`, err.message);
+    return { meta: null };
   }
 });
 
