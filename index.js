@@ -270,7 +270,7 @@ app.use(async (req, res, next) => {
   if (req.method !== 'GET') return next();
 
   const pathname = (req.originalUrl || req.url || '').split('?')[0];
-  const match = pathname.match(/^\\/(?:([^/]+)\\/)?(catalog|meta|stream)\\/([^/]+)\\/([^/]+?)(?:\\/([^/]+))?\\.json$/);
+  const match = pathname.match(/^\/(?:([^/]+)\/)?(catalog|meta|stream)\/([^/]+)\/([^/]+?)(?:\/([^/]+))?\.json$/);
   if (!match) return next();
 
   const [, rawConfig, resource, rawType, rawId, rawExtra] = match;
