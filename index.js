@@ -61,7 +61,7 @@ app.use(async (req, res, next) => {
     const id = decodeURIComponent(segments[2].slice(0, -5));
     console.log('[META EARLY] dispatch:', JSON.stringify({ type, id }));
 
-    const response = await addonInterface.get({ resource: 'meta', type, id, extra: {}, config: {} });
+    const response = await addonInterface.get('meta', type, id, {}, {});
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'max-age=1800, stale-while-revalidate=300, public');
     return res.status(200).json(response);
@@ -195,7 +195,7 @@ app.get(/^\/(?:([^/]+)\/)?(catalog|meta|stream)\/([^/]+)\/([^/]+)(?:\/([^/]+))?\
   const extra = rawExtra ? querystring.parse(rawExtra) : {};
 
   try {
-    const resp = await addonInterface.get({ resource, type, id, extra, config });
+    const resp = await addonInterface.get(resource, type, id, extra, config);
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'max-age=1800, stale-while-revalidate=300, public');
     res.json(resp);
@@ -218,7 +218,7 @@ app.get('/:config/:resource/:type/:id/:extra.json', async (req, res, next) => {
   }
 
   try {
-    const resp = await addonInterface.get({ resource, type, id, extra, config });
+    const resp = await addonInterface.get(resource, type, id, extra, config);
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'max-age=1800, stale-while-revalidate=300, public');
     res.json(resp);
@@ -236,7 +236,7 @@ app.get('/:config/:resource/:type/:id.json', async (req, res, next) => {
   const config = parseConfig(rawConfig);
 
   try {
-    const resp = await addonInterface.get({ resource, type, id, extra: {}, config });
+    const resp = await addonInterface.get(resource, type, id, {}, config);
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'max-age=1800, stale-while-revalidate=300, public');
     res.json(resp);
@@ -257,7 +257,7 @@ app.get('/:resource/:type/:id/:extra.json', async (req, res, next) => {
   }
 
   try {
-    const resp = await addonInterface.get({ resource, type, id, extra, config: {} });
+    const resp = await addonInterface.get(resource, type, id, extra, {});
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'max-age=1800, stale-while-revalidate=300, public');
     res.json(resp);
@@ -275,7 +275,7 @@ app.get(/^\/meta\/([^/]+)\/(.+)\.json$/, async (req, res) => {
   const id = req.params[1];
 
   try {
-    const resp = await addonInterface.get({ resource: 'meta', type, id, extra: {}, config: {} });
+    const resp = await addonInterface.get('meta', type, id, {}, {});
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'max-age=1800, stale-while-revalidate=300, public');
     res.json(resp);
@@ -291,7 +291,7 @@ app.get('/:resource/:type/:id.json', async (req, res, next) => {
   if (!['catalog', 'meta', 'stream'].includes(resource)) return next();
 
   try {
-    const resp = await addonInterface.get({ resource, type, id, extra: {}, config: {} });
+    const resp = await addonInterface.get(resource, type, id, {}, {});
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'max-age=1800, stale-while-revalidate=300, public');
     res.json(resp);
@@ -327,7 +327,7 @@ app.use(async (req, res, next) => {
   const extra = extraSegment ? querystring.parse(extraSegment) : {};
 
   try {
-    const response = await addonInterface.get({ resource, type, id, extra, config });
+    const response = await addonInterface.get(resource, type, id, extra, config);
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'max-age=1800, stale-while-revalidate=300, public');
     return res.json(response);
