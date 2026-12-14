@@ -148,6 +148,26 @@ app.get('/manifest.json', (req, res) => {
 // Stremio v3 Resource Endpoints
 // ==========================================
 
+// Match both configured and unconfigured Stremio resource URLs in one
+// Express 5-safe regex route. This avoids path-to-regexp ambiguity with
+// colon-prefixed Archive.org IDs and optional extra path segments.
+app.get(/^\/(?:([^/]+)\/)?(catalog|meta|stream)\/([^/]+)\/([^/]+)(?:\/([^/]+))?\.json$/, async (req, res) => {
+  const [, rawConfig, resource, type, id, rawExtra] = req.params;
+  const config = rawConfig ? parseConfig(rawConfig) : {};
+  const extra = rawExtra ? querystring.parse(rawExtra) : {};
+
+  try {
+    const resp = await addonInterface.get(resource, type, id, extra, config);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'max-age=1800, stale-while-revalidate=300, public');
+    res.json(resp);
+  } catch (err) {
+    console.error(`[Addon] Error servicing ${resource}/${type}/${id}:`, err.message);
+    res.status(500).json({ err: 'Handler error' });
+  }
+});
+
+
 // Configured Resource with extra query parameters (e.g. /:config/catalog/movie/archive_movies/skip=24.json)
 app.get('/:config/:resource/:type/:id/:extra.json', async (req, res, next) => {
   const { resource, type, id, config: rawConfig, extra: rawExtra } = req.params;
