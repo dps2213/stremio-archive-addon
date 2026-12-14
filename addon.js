@@ -80,9 +80,8 @@ builder.defineCatalogHandler(async (args) => {
     // Archive.org stores many TV uploads under disc/file titles while
     // mentioning the programme or presenter in creator/description.
     const cleanSearch = extra.search
-      .replace(/[\\\\+\\-!(){}\\[\\]^"~*?:\\\\/]/g, ' ')
-      .replace(/[^\\w\\s]/gi, ' ')
-      .replace(/\\s+/g, ' ')
+      .replace(/[^\w\s]/g, ' ')
+      .replace(/\s+/g, ' ')
       .trim();
 
     if (cleanSearch) {
