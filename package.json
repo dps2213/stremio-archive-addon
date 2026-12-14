@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Production-ready Stremio v3 Addon for streaming media from Archive.org with user authentication",
   "main": "index.js",
+  "type": "commonjs",
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
