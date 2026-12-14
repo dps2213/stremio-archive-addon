@@ -144,29 +144,42 @@ app.get('/manifest.json', (req, res) => {
   res.json(manifest);
 });
 
-// Direct metadata dispatcher. Parse path segments instead of relying on
-// Express route-pattern matching for percent-encoded Archive.org identifiers.
+// Direct metadata dispatcher. Use Express's parsed path first, with the raw
+// URL as a fallback, and log the exact path seen by the server for diagnosis.
 app.use(async (req, res, next) => {
   if (req.method !== 'GET') return next();
 
-  const pathname = (req.originalUrl || req.url || '').split('?')[0];
+  const rawUrl = req.originalUrl || req.url || '';
+  const pathname = (req.path || rawUrl.split('?')[0]).replace(/^\\/api\\/index\\.js(?=\\/)/, '');
   const segments = pathname.split('/').filter(Boolean);
-  const metaIndex = segments[0] === 'meta' ? 0 : (segments[1] === 'meta' ? 1 : -1);
-  if (metaIndex < 0 || segments.length !== metaIndex + 3 || !segments[metaIndex + 2].endsWith('.json')) {
+  const metaIndex = segments.indexOf('meta');
+
+  if (metaIndex < 0) return next();
+
+  console.log('[ROUTE DEBUG] metadata path:', JSON.stringify({
+    originalUrl: req.originalUrl,
+    url: req.url,
+    path: req.path,
+    pathname,
+    segments
+  }));
+
+  if (segments.length !== metaIndex + 3 || !segments[metaIndex + 2].endsWith('.json')) {
     return next();
   }
 
   try {
     const type = decodeURIComponent(segments[metaIndex + 1]);
     const id = decodeURIComponent(segments[metaIndex + 2].slice(0, -5));
-    const rawConfig = metaIndex === 1 ? segments[0] : null;
-    const config = rawConfig ? parseConfig(rawConfig) : {};
+    const rawConfig = metaIndex > 0 ? segments[metaIndex - 1] : null;
+    const config = rawConfig && rawConfig !== 'api' ? parseConfig(rawConfig) : {};
+    console.log('[ROUTE DEBUG] dispatching metadata:', JSON.stringify({ type, id }));
     const response = await addonInterface.get('meta', type, id, {}, config);
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'max-age=1800, stale-while-revalidate=300, public');
     return res.json(response);
   } catch (err) {
-    console.error('[Addon] Direct metadata dispatcher error:', err.message);
+    console.error('[Addon] Direct metadata dispatcher error:', err.stack || err.message);
     return res.status(500).json({ error: 'Metadata handler failed' });
   }
 });
