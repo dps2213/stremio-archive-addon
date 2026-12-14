@@ -14,7 +14,15 @@ const manifest = {
   logo: 'https://archive.org/images/glogo.jpg',
   background: 'https://archive.org/services/img/NightOfTheLivingDeadTrailer',
   // Strict compliance with Requirement 4
-  resources: ['catalog', 'meta', 'stream'],
+  resources: [
+    'catalog',
+    {
+      name: 'meta',
+      types: ['movie', 'series', 'other'],
+      idPrefixes: ['archive:']
+    },
+    'stream'
+  ],
   types: ['movie', 'series', 'other'],
   catalogs: [
     {
