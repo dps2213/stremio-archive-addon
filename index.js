@@ -209,6 +209,24 @@ app.get('/:resource/:type/:id/:extra.json', async (req, res, next) => {
   }
 });
 
+// Explicit metadata route (Express 5-safe path match).
+// Keep this ahead of the generic resource routes so Archive IDs containing
+// colons are handled consistently by Vercel's serverless runtime.
+app.get(/^\/meta\/([^/]+)\/(.+)\.json$/, async (req, res) => {
+  const type = req.params[0];
+  const id = req.params[1];
+
+  try {
+    const resp = await addonInterface.get('meta', type, id, {}, {});
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'max-age=1800, stale-while-revalidate=300, public');
+    res.json(resp);
+  } catch (err) {
+    console.error(`[Addon] Error servicing meta/${type}/${id}:`, err.message);
+    res.status(500).json({ err: 'Metadata handler error' });
+  }
+});
+
 // Unconfigured Resource without extra (e.g. /stream/movie/Night.Of.The.Living.Dead_1080p.json)
 app.get('/:resource/:type/:id.json', async (req, res, next) => {
   const { resource, type, id } = req.params;
