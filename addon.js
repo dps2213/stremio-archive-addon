@@ -76,14 +76,29 @@ builder.defineCatalogHandler(async (args) => {
   let query = '';
 
   if (extra.search && extra.search.trim()) {
-    // User search in Stremio's search bar
-    const cleanSearch = extra.search.replace(/[^\w\s]/gi, ' ').trim();
-    if (type === 'movie') {
-      query = `title:(${cleanSearch}) AND mediatype:(movies)`;
-    } else if (type === 'series') {
-      query = `title:(${cleanSearch}) AND (collection:(classic_tv) OR mediatype:(movies))`;
+    // Search the main descriptive fields, not just the item title.
+    // Archive.org stores many TV uploads under disc/file titles while
+    // mentioning the programme or presenter in creator/description.
+    const cleanSearch = extra.search
+      .replace(/[\\\\+\\-!(){}\\[\\]^"~*?:\\\\/]/g, ' ')
+      .replace(/[^\\w\\s]/gi, ' ')
+      .replace(/\\s+/g, ' ')
+      .trim();
+
+    if (cleanSearch) {
+      const phrase = `"${cleanSearch}"`;
+      const searchableFields = [
+        `title:(${phrase})`,
+        `creator:(${phrase})`,
+        `description:(${phrase})`,
+        `identifier:(${phrase})`
+      ].join(' OR ');
+
+      // Include movies and data items; some video uploads are catalogued
+      // as data. The stream handler still validates actual video files.
+      query = `(${searchableFields}) AND (mediatype:movies OR mediatype:data)`;
     } else {
-      query = `title:(${cleanSearch}) AND mediatype:(movies)`;
+      query = 'mediatype:movies';
     }
   } else {
     // Catalog browsing by category
