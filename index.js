@@ -144,6 +144,33 @@ app.get('/manifest.json', (req, res) => {
   res.json(manifest);
 });
 
+// Direct metadata dispatcher. Parse path segments instead of relying on
+// Express route-pattern matching for percent-encoded Archive.org identifiers.
+app.use(async (req, res, next) => {
+  if (req.method !== 'GET') return next();
+
+  const pathname = (req.originalUrl || req.url || '').split('?')[0];
+  const segments = pathname.split('/').filter(Boolean);
+  const metaIndex = segments[0] === 'meta' ? 0 : (segments[1] === 'meta' ? 1 : -1);
+  if (metaIndex < 0 || segments.length !== metaIndex + 3 || !segments[metaIndex + 2].endsWith('.json')) {
+    return next();
+  }
+
+  try {
+    const type = decodeURIComponent(segments[metaIndex + 1]);
+    const id = decodeURIComponent(segments[metaIndex + 2].slice(0, -5));
+    const rawConfig = metaIndex === 1 ? segments[0] : null;
+    const config = rawConfig ? parseConfig(rawConfig) : {};
+    const response = await addonInterface.get('meta', type, id, {}, config);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'max-age=1800, stale-while-revalidate=300, public');
+    return res.json(response);
+  } catch (err) {
+    console.error('[Addon] Direct metadata dispatcher error:', err.message);
+    return res.status(500).json({ error: 'Metadata handler failed' });
+  }
+});
+
 // ==========================================
 // Stremio v3 Resource Endpoints
 // ==========================================
