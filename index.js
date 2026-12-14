@@ -6,7 +6,7 @@ const querystring = require('querystring');
 const express = require('express');
 const cors = require('cors');
 
-const { builder } = require('./addon');
+const { builder, manifest } = require('./addon');
 const { archiveClient } = require('./archive');
 
 const app = express();
@@ -125,7 +125,7 @@ app.get('/health', (req, res) => {
 // Configured Manifest: /:config/manifest.json
 app.get('/:config/manifest.json', (req, res) => {
   const config = parseConfig(req.params.config);
-  const manifestClone = JSON.parse(JSON.stringify(addonInterface.manifest));
+  const manifestClone = JSON.parse(JSON.stringify(manifest));
 
   // Once configured, configurationRequired is false
   if (manifestClone.behaviorHints) {
@@ -141,7 +141,7 @@ app.get('/:config/manifest.json', (req, res) => {
 app.get('/manifest.json', (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'max-age=3600, public');
-  res.json(addonInterface.manifest);
+  res.json(manifest);
 });
 
 // ==========================================
