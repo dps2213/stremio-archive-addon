@@ -263,6 +263,42 @@ app.get('/:resource/:type/:id.json', async (req, res, next) => {
   }
 });
 
+// Fallback Stremio resource dispatcher. This matches the raw URL directly,
+// so encoded Archive.org IDs (for example archive%3Aitem) are handled even
+// if Express route-pattern matching does not match the encoded pathname.
+app.use(async (req, res, next) => {
+  if (req.method !== 'GET') return next();
+
+  const pathname = (req.originalUrl || req.url || '').split('?')[0];
+  const match = pathname.match(/^\\/(?:([^/]+)\\/)?(catalog|meta|stream)\\/([^/]+)\\/([^/]+?)(?:\\/([^/]+))?\\.json$/);
+  if (!match) return next();
+
+  const [, rawConfig, resource, rawType, rawId, rawExtra] = match;
+  let type;
+  let id;
+  let extraSegment;
+  try {
+    type = decodeURIComponent(rawType);
+    id = decodeURIComponent(rawId);
+    extraSegment = rawExtra ? decodeURIComponent(rawExtra) : '';
+  } catch (err) {
+    return res.status(400).json({ error: 'Invalid encoded resource URL' });
+  }
+
+  const config = rawConfig ? parseConfig(rawConfig) : {};
+  const extra = extraSegment ? querystring.parse(extraSegment) : {};
+
+  try {
+    const response = await addonInterface.get(resource, type, id, extra, config);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'max-age=1800, stale-while-revalidate=300, public');
+    return res.json(response);
+  } catch (err) {
+    console.error(`[Addon] Fallback dispatcher error for ${resource}/${type}/${id}:`, err.message);
+    return res.status(500).json({ error: 'Resource handler failed' });
+  }
+});
+
 // Catch-all 404 handler for undefined endpoints
 app.use((req, res) => {
   res.status(404).json({ error: 'Not found', path: req.originalUrl });
